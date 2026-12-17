@@ -1,0 +1,72 @@
+name: CROWNFALL Android native QA
+on:
+  push:
+    branches: [m144-native-qa-android-build]
+    paths: ['.github/workflows/m144-native-qa-android.yml']
+permissions:
+  contents: read
+concurrency:
+  group: crownfall-native-qa-m144
+  cancel-in-progress: false
+jobs:
+  native-qa:
+    if: github.repository == 'shami0112091997-sys/LAST-FRONTIER-CROWNFALL'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      UE_IMAGE: ghcr.io/epicgames/unreal-engine:dev-slim-5.8.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stage isolated native QA source
+        run: python3 LastFrontier_Build_001/Scripts/M144_prepare_native_qa.py --repo "$GITHUB_WORKSPACE" --new-sandbox "$RUNNER_TEMP/native-qa-src"
+      - name: Setup crane
+        uses: imjasonh/setup-crane@v0.7
+      - name: Verify and extract licensed Unreal engine
+        env:
+          EPIC_USER: ${{ secrets.EPIC_GHCR_USER }}
+          EPIC_TOKEN: ${{ secrets.EPIC_GHCR_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$EPIC_USER" && test -n "$EPIC_TOKEN" || { echo 'EPIC_GHCR_CREDENTIALS_NOT_CONFIGURED'; exit 2; }
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$EPIC_TOKEN" | crane auth login ghcr.io -u "$EPIC_USER" --password-stdin
+          unset EPIC_TOKEN EPIC_USER
+          digest="$(crane digest --platform=linux/amd64 "$UE_IMAGE")"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          df -h / /mnt
+          sudo install -d -o "$USER" /mnt/crownfall-qa-ue
+          crane export --platform=linux/amd64 "ghcr.io/epicgames/unreal-engine@$digest" - |
+            tar -xp -f - -C /mnt/crownfall-qa-ue --wildcards --strip-components=3               --exclude='home/ue4/UnrealEngine/FeaturePacks/*'               --exclude='home/ue4/UnrealEngine/Templates/*'               --exclude='home/ue4/UnrealEngine/Samples/*'               --exclude='home/ue4/UnrealEngine/Engine/DerivedDataCache/*'               'home/ue4/UnrealEngine/*'
+          test -x /mnt/crownfall-qa-ue/Engine/Build/BatchFiles/RunUAT.sh
+          df -h / /mnt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android toolchain
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;35.0.1' 'ndk;27.2.12479018'
+          echo "CROWNFALL_QA_SDK=$sdk" >> "$GITHUB_ENV"
+      - name: Build, cook and package Development APK
+        run: |
+          bash LastFrontier_Build_001/Scripts/M144_build_native_qa.sh /mnt/crownfall-qa-ue             "$RUNNER_TEMP/native-qa-src/LastFrontier_Build_001"             "$CROWNFALL_QA_SDK" "$RUNNER_TEMP/native-qa-output"
+      - name: Encrypt APK before storing it in the public workflow
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/native-qa-output"
+          mapfile -d '' -t files < <(find "$out/archive" -type f -iname '*.apk' -print0)
+          (( ${#files[@]} == 1 ))
+          mkdir "$RUNNER_TEMP/encrypted-qa"
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER             -in "${files[0]}" -out "$RUNNER_TEMP/encrypted-qa/CROWNFALL_Native_QA.apk.cms"             LastFrontier_Build_001/Scripts/M144_recipient.public.pem
+          cp "$out/APK-SHA256.txt" "$RUNNER_TEMP/encrypted-qa/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crownfall-native-qa-encrypted
+          path: ${{ runner.temp }}/encrypted-qa
+          retention-days: 3
+          if-no-files-found: error
