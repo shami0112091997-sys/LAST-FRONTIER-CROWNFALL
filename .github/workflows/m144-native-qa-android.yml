@@ -33,6 +33,7 @@ jobs:
           export DOCKER_CONFIG="$(mktemp -d)"
           trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
           printf '%s' "$EPIC_TOKEN" | crane auth login ghcr.io -u "$EPIC_USER" --password-stdin
+          test -s "$DOCKER_CONFIG/config.json" || { echo 'EPIC_REGISTRY_LOGIN_NOT_SAVED'; exit 2; }
           unset EPIC_TOKEN EPIC_USER
           digest="$(crane digest --platform=linux/amd64 "$UE_IMAGE")"
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
