@@ -124,8 +124,12 @@ jobs:
         run: |
           set -euo pipefail
           cd "$UE_ROOT"
-          python3 "$QA_ROOT/disk_guard.py" "$RUNNER_TEMP" 9 bash ./Setup.sh --force --no-cache --threads=8 --include=Linux --include=Android --exclude=Mac --exclude=MacArm64 --exclude=IOS --exclude=TVOS --exclude=VisionOS --exclude=Win32 --exclude=Win64 --exclude=WinARM64 --exclude=LinuxArm64 --exclude=HoloLens
-          test -s Engine/Content/Maps/Entry.umap
+          python3 "$QA_ROOT/disk_guard.py" "$RUNNER_TEMP" 9 bash ./Setup.sh --force --no-cache --threads=8 --exclude=Mac --exclude=MacArm64 --exclude=IOS --exclude=TVOS --exclude=VisionOS --exclude=Win32 --exclude=Win64 --exclude=WinARM64 --exclude=LinuxArm64 --exclude=HoloLens 2>&1 | tee "$QA_ROOT/ue59-setup.log"
+          if grep -Fq 'Invalid command line parameter' "$QA_ROOT/ue59-setup.log"; then
+            echo 'CROWNFALL_GITDEPS_ARGUMENT_REJECTION'
+            exit 2
+          fi
+          test -s Engine/Content/Maps/Entry.umap || { echo 'CROWNFALL_UE59_ENTRY_MAP_NOT_MATERIALIZED'; exit 2; }
           test -x Engine/Build/BatchFiles/RunUAT.sh
           df -h "$RUNNER_TEMP"
       - name: Compile the Linux editor and packaging tools
