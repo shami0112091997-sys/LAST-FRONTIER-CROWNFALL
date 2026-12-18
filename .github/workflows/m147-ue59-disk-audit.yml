@@ -1,0 +1,21 @@
+name: CROWNFALL UE 5.9 read-only disk audit
+on:
+  push:
+    branches: [m144-native-qa-android-build]
+    paths: ['.github/workflows/m147-ue59-disk-audit.yml']
+permissions: {}
+jobs:
+  disk-audit:
+    if: github.repository == 'shami0112091997-sys/LAST-FRONTIER-CROWNFALL'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Measure optional hosted tools without changing the machine
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -B1 "$RUNNER_TEMP"
+          printf 'Candidate inventories only; no deletion and no compilation\n'
+          for p in /usr/local/.ghcup /usr/share/swift /usr/local/share/boost /opt/ghc /opt/az /opt/microsoft/msedge /opt/google/chrome /usr/local/share/chromium "$ANDROID_HOME"/ndk/* "$ANDROID_HOME"/system-images/* ; do
+            if [[ -d "$p" && ! -L "$p" ]]; then du -sx -B1 -- "$p"; fi
+          done
