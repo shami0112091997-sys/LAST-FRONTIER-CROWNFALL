@@ -1,0 +1,21 @@
+name: CROWNFALL UE 5.9 capacity probe
+on:
+  push:
+    branches: [m144-native-qa-android-build]
+    paths: ['.github/workflows/m145-ue59-capacity-probe.yml']
+permissions: {}
+jobs:
+  probe:
+    if: github.repository == 'shami0112091997-sys/LAST-FRONTIER-CROWNFALL'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Measure free disk and verify public source tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -B1 --output=source,size,used,avail,target "$RUNNER_TEMP" /mnt /
+          nproc
+          free -b
+          GIT_TERMINAL_PROMPT=0 git -c credential.helper= ls-remote --exit-code https://github.com/UnrealEngine/UnrealEngine.git 'refs/tags/5.9.0-release'
+          echo 'CAPACITY CHECK ONLY — NO ENGINE BUILD, APK, OR DEVICE TEST'
