@@ -19,9 +19,6 @@ jobs:
     env:
       UE_TAG: 5.9.0-release
       UE_COMMIT: 3eff67728f3af055923319b71972e86b39cc77bd
-      UE_ROOT: '${{ runner.temp }}/crownfall-ue59'
-      QA_ROOT: '${{ runner.temp }}/crownfall-m146'
-      QA_OUT: '${{ runner.temp }}/crownfall-ue59-output'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,6 +27,8 @@ jobs:
       - name: Prepare the isolated Android QA build
         run: |
           set -euo pipefail
+          export UE_ROOT="$RUNNER_TEMP/crownfall-ue59" QA_ROOT="$RUNNER_TEMP/crownfall-m146" QA_OUT="$RUNNER_TEMP/crownfall-ue59-output"
+          printf 'UE_ROOT=%s\nQA_ROOT=%s\nQA_OUT=%s\n' "$UE_ROOT" "$QA_ROOT" "$QA_OUT" >> "$GITHUB_ENV"
           test "$(git rev-parse HEAD)" = 8f26d4313073a9c1ff2aeadefd80fb13ea9ef0c9
           python3 LastFrontier_Build_001/Scripts/M144_prepare_native_qa.py --repo "$GITHUB_WORKSPACE" --new-sandbox "$QA_ROOT"
           python3 - "$QA_ROOT" <<'PY'
@@ -122,18 +121,18 @@ jobs:
           printf '%s\n' "$JAVA_HOME/bin" >> "$GITHUB_PATH"
       - name: Download Unreal dependencies for Linux and Android
         timeout-minutes: 55
-        working-directory: '${{ env.UE_ROOT }}'
         run: |
           set -euo pipefail
+          cd "$UE_ROOT"
           python3 "$QA_ROOT/disk_guard.py" "$RUNNER_TEMP" 9 bash ./Setup.sh --force --no-cache --threads=8 --include=Linux --include=Android --exclude=Mac --exclude=MacArm64 --exclude=IOS --exclude=TVOS --exclude=VisionOS --exclude=Win32 --exclude=Win64 --exclude=WinARM64 --exclude=LinuxArm64 --exclude=HoloLens
           test -s Engine/Content/Maps/Entry.umap
           test -x Engine/Build/BatchFiles/RunUAT.sh
           df -h "$RUNNER_TEMP"
       - name: Compile the Linux editor and packaging tools
         timeout-minutes: 250
-        working-directory: '${{ env.UE_ROOT }}'
         run: |
           set -euo pipefail
+          cd "$UE_ROOT"
           project="$QA_ROOT/LastFrontier_Build_001/LastFrontier.uproject"
           build="$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh"
           guard="$QA_ROOT/disk_guard.py"
@@ -144,9 +143,9 @@ jobs:
           df -h "$RUNNER_TEMP"
       - name: Build, cook and package the native Android QA APK
         timeout-minutes: 85
-        working-directory: '${{ env.UE_ROOT }}'
         run: |
           set -euo pipefail
+          cd "$UE_ROOT"
           project="$QA_ROOT/LastFrontier_Build_001/LastFrontier.uproject"
           mkdir "$QA_OUT"
           python3 "$QA_ROOT/disk_guard.py" "$RUNNER_TEMP" 9 bash Engine/Build/BatchFiles/RunUAT.sh BuildCookRun "-project=$project" -noP4 -build -cook -map=/Engine/Maps/Entry -stage -pak -package -archive "-archivedirectory=$QA_OUT/archive" -platform=Android -cookflavor=ASTC -clientconfig=Development -unattended -ddc=noshared -skipzenstore -utf8output 2>&1 | tee "$QA_OUT/BuildCookRun.log"
@@ -167,6 +166,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: crownfall-ue59-qa-encrypted
-          path: '${{ env.QA_OUT }}/encrypted'
+          path: '${{ runner.temp }}/crownfall-ue59-output/encrypted'
           if-no-files-found: error
           retention-days: 3
