@@ -134,7 +134,19 @@ jobs:
         run: |
           set -euo pipefail
           cd "$UE_ROOT"
-          python3 "$QA_ROOT/disk_guard.py" "$RUNNER_TEMP" 9 bash ./Setup.sh --force --no-cache --threads=8 --exclude=Mac --exclude=MacArm64 --exclude=TVOS --exclude=VisionOS --exclude=Win32 --exclude=Win64 --exclude=WinARM64 --exclude=LinuxArm64 --exclude=HoloLens 2>&1 | tee "$QA_ROOT/ue59-setup.log"
+          python3 "$QA_ROOT/disk_guard.py" "$RUNNER_TEMP" 9 bash ./Setup.sh --force --no-cache --threads=8 --exclude=Mac --exclude=MacArm64 --exclude=TVOS --exclude=VisionOS --exclude=Win32 --exclude=Win64 --exclude=WinARM64 --exclude=LinuxArm64 --exclude=HoloLens \
+            --exclude=/Engine/Source/ThirdParty/ICU/icu4c-78_1/lib/IOS \
+            --exclude=/Engine/Source/ThirdParty/ICU/icu4c-64_1/lib/IOS \
+            --exclude=/Engine/Source/ThirdParty/HarfBuzz/harfbuzz-12.2.0/lib/IOS \
+            --exclude=/Engine/Source/ThirdParty/ICU/icu4c-53_1/IOS \
+            --exclude=/Engine/Source/ThirdParty/HarfBuzz/harfbuzz-2.4.0/lib/IOS \
+            --exclude=/Engine/Source/ThirdParty/HarfBuzz/harfbuzz-2.4.0/lib-icu78/IOS \
+            --exclude=/Engine/Source/ThirdParty/Catch2/v3.4.0/lib/IOS \
+            --exclude=/Engine/Source/ThirdParty/GoogleARCore/lib/ios \
+            --exclude=/Engine/Source/ThirdParty/OpenSSL/1.1.1t/lib/IOS \
+            --exclude=/Engine/Source/ThirdParty/Catch2/v3.11.0/lib/IOS \
+            --exclude=/Engine/Source/ThirdParty/Catch2/v3.0.1/lib/IOS \
+            2>&1 | tee "$QA_ROOT/ue59-setup.log"
           if grep -Fq 'Invalid command line parameter' "$QA_ROOT/ue59-setup.log"; then
             echo 'CROWNFALL_GITDEPS_ARGUMENT_REJECTION'
             exit 2
