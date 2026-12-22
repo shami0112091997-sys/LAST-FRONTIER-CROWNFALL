@@ -1,4 +1,4 @@
-name: CROWNFALL 2.1.2 Production QA
+name: CROWNFALL 2.1.3 Production QA
 
 on:
   workflow_dispatch:
@@ -51,8 +51,8 @@ jobs:
           P="google-play/privacy-policy.html"
 
           grep -q 'applicationId = "com.crownfall.stronghold"' "$G"
-          grep -q 'versionCode = 214' "$G"
-          grep -q 'versionName = "2.1.2"' "$G"
+          grep -q 'versionCode = 215' "$G"
+          grep -q 'versionName = "2.1.3"' "$G"
           grep -q 'compileSdk = 36' "$G"
           grep -q 'targetSdk = 36' "$G"
           grep -q 'minSdk = 23' "$G"
@@ -108,14 +108,14 @@ jobs:
 
           keytool -genkeypair -v -keystore /tmp/crownfall-qa.jks -storepass android -alias crownfall-qa -keypass android -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CROWNFALL Production QA,O=CI,C=US"
           java -jar /tmp/bundletool.jar build-apks --bundle="$AAB" --output=/tmp/crownfall-qa.apks --mode=universal --ks=/tmp/crownfall-qa.jks --ks-key-alias=crownfall-qa --ks-pass=pass:android --key-pass=pass:android
-          unzip -p /tmp/crownfall-qa.apks universal.apk > /tmp/CROWNFALL-2.1.2-QA-universal.apk
-          test -s /tmp/CROWNFALL-2.1.2-QA-universal.apk
+          unzip -p /tmp/crownfall-qa.apks universal.apk > /tmp/CROWNFALL-2.1.3-QA-universal.apk
+          test -s /tmp/CROWNFALL-2.1.3-QA-universal.apk
 
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose /tmp/CROWNFALL-2.1.2-QA-universal.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging /tmp/CROWNFALL-2.1.2-QA-universal.apk | tee /tmp/crownfall_badging.txt
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions /tmp/CROWNFALL-2.1.2-QA-universal.apk | tee /tmp/crownfall_permissions.txt
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose /tmp/CROWNFALL-2.1.3-QA-universal.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging /tmp/CROWNFALL-2.1.3-QA-universal.apk | tee /tmp/crownfall_badging.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions /tmp/CROWNFALL-2.1.3-QA-universal.apk | tee /tmp/crownfall_permissions.txt
 
-          grep -q "package: name='com.crownfall.stronghold' versionCode='214' versionName='2.1.2'" /tmp/crownfall_badging.txt
+          grep -q "package: name='com.crownfall.stronghold' versionCode='215' versionName='2.1.3'" /tmp/crownfall_badging.txt
           grep -q "targetSdkVersion:'36'" /tmp/crownfall_badging.txt
           ! grep -q "android.permission.INTERNET" /tmp/crownfall_permissions.txt
           sha256sum "$AAB" | tee /tmp/crownfall_unsigned_source_aab_sha256.txt
@@ -126,7 +126,7 @@ jobs:
           cat > /tmp/crownfall-runtime-qa.sh <<'BASH'
           set -euo pipefail
           PKG="com.crownfall.stronghold"
-          APK="/tmp/CROWNFALL-2.1.2-QA-universal.apk"
+          APK="/tmp/CROWNFALL-2.1.3-QA-universal.apk"
           
           adb install -r "$APK"
           adb shell input keyevent KEYCODE_WAKEUP || true
@@ -243,7 +243,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: CROWNFALL-2.1.2-Production-QA-Evidence
+          name: CROWNFALL-2.1.3-Production-QA-Evidence
           path: |
             /tmp/crownfall_badging.txt
             /tmp/crownfall_permissions.txt
