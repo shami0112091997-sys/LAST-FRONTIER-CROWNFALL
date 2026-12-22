@@ -19,8 +19,8 @@ android {
         applicationId = "com.crownfall.stronghold"
         minSdk = 23
         targetSdk = 36
-        versionCode = 214
-        versionName = "2.1.2"
+        versionCode = 215
+        versionName = "2.1.3"
         manifestPlaceholders["appLabel"] = "CROWNFALL: Stronghold"
     }
 
