@@ -8,6 +8,11 @@ on:
       - "CROWNFALL_Stronghold_Android/**"
       - "google-play/**"
       - ".github/workflows/crownfall-production-qa.yml"
+  pull_request:
+    paths:
+      - "CROWNFALL_Stronghold_Android/**"
+      - "google-play/**"
+      - ".github/workflows/crownfall-production-qa.yml"
 
 jobs:
   production-qa:
