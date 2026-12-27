@@ -1,0 +1,235 @@
+/* ===== v219 FPS missions ===== */
+#fpsBtn{background:linear-gradient(165deg,#123a4d,#0a2436);border:1px solid rgba(99,221,234,.55);color:#dffaff}
+#fps{position:fixed;inset:0;z-index:300;display:none;background:#04070f;overflow:hidden;font-family:inherit;direction:rtl}
+#fps.show{display:block}
+#fpsCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.fpsHud{position:absolute;z-index:5;color:#fff;text-shadow:0 2px 6px #000;pointer-events:none}
+#fpsTop{top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:10px 12px;gap:10px}
+#fpsObj{background:rgba(4,12,20,.62);border:1px solid rgba(99,221,234,.35);border-radius:12px;padding:7px 12px;font-size:13px;font-weight:900;max-width:46vw}
+#fpsObj small{display:block;color:#9fe8f5;font-size:11px;font-weight:700}
+#fpsMap{width:104px;height:104px;border-radius:12px;border:1px solid rgba(99,221,234,.4);background:rgba(4,12,20,.55)}
+#fpsVitals{bottom:12px;right:14px;text-align:right}
+.fpsBar{width:170px;height:12px;border-radius:99px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.3);overflow:hidden;margin-top:4px}
+.fpsBar i{display:block;height:100%;transition:width .15s}
+#fpsHpFill{background:linear-gradient(90deg,#2ee6a8,#63ddea)}
+#fpsShFill{background:linear-gradient(90deg,#7dff3a,#ffe16e)}
+#fpsAmmo{bottom:12px;left:14px;text-align:left;direction:ltr}
+#fpsAmmo b{font-size:30px;font-weight:1000}
+#fpsAmmo span{font-size:15px;color:#cfe}
+#fpsAmmo small{display:block;font-size:12px;color:#ffe495;font-weight:900;direction:rtl;text-align:left}
+#fpsCross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;width:26px;height:26px}
+#fpsCross:before,#fpsCross:after{content:"";position:absolute;background:rgba(160,255,240,.95);box-shadow:0 0 6px #63ddea}
+#fpsCross:before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%)}
+#fpsCross:after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%)}
+#fpsCross.hit:before,#fpsCross.hit:after{background:#ff5470;box-shadow:0 0 8px #ff2b2b}
+#fpsHitmark{position:absolute;left:50%;top:44%;transform:translateX(-50%);z-index:6;color:#ffe495;font-weight:1000;font-size:15px;text-shadow:0 2px 6px #000;pointer-events:none;opacity:0;transition:opacity .15s}
+#fpsDmgDir{position:absolute;left:50%;top:50%;width:150px;height:150px;transform:translate(-50%,-50%);z-index:5;pointer-events:none;opacity:0}
+#fpsDmgDir i{position:absolute;left:50%;top:-6px;transform:translateX(-50%);border:11px solid transparent;border-bottom:20px solid rgba(255,60,80,.9);filter:drop-shadow(0 0 8px #f00)}
+#fpsVig{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,0,40,.55));opacity:0;transition:opacity .2s}
+.fpsCtl{position:absolute;z-index:8;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);background:rgba(8,24,36,.5);color:#fff;font-weight:1000;touch-action:none;-webkit-tap-highlight-color:transparent}
+.fpsCtl.on{background:rgba(99,221,234,.45)}
+#fpsFire{left:22px;bottom:86px;width:86px;height:86px;font-size:15px;background:rgba(150,30,55,.55);border-color:rgba(255,120,150,.7)}
+#fpsAds{left:118px;bottom:150px;width:58px;height:58px;font-size:12px}
+#fpsReload{left:124px;bottom:82px;width:54px;height:54px;font-size:12px}
+#fpsSwap{left:34px;bottom:186px;width:54px;height:54px;font-size:12px}
+#fpsCrouch{right:118px;bottom:24px;width:56px;height:56px;font-size:12px}
+#fpsRun{right:186px;bottom:24px;width:56px;height:56px;font-size:12px}
+#fpsPause{top:122px;left:12px;width:46px;height:46px;font-size:16px;border-radius:14px}
+#fpsJoy{position:absolute;right:26px;bottom:86px;width:118px;height:118px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:rgba(8,24,36,.35);z-index:8;touch-action:none}
+#fpsJoyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:rgba(99,221,234,.5);border:1.5px solid rgba(255,255,255,.6);transform:translate(-50%,-50%)}
+.fpsSheet{position:absolute;inset:0;z-index:12;display:none;align-items:center;justify-content:center;background:rgba(2,6,12,.72);backdrop-filter:blur(3px);padding:14px}
+.fpsSheet.show{display:flex}
+.fpsPanel{width:min(680px,96vw);max-height:92dvh;overflow:auto;background:linear-gradient(165deg,rgba(10,28,42,.97),rgba(6,16,26,.97));border:1px solid rgba(99,221,234,.4);border-radius:20px;padding:18px;color:#eafcff;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.fpsPanel h2{margin:0 0 4px;font-size:24px}
+.fpsPanel p{margin:4px 0 12px;color:#bfe9f2;font-size:13px;line-height:1.7}
+.fpsMissions{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.fpsCard{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px;text-align:right;color:#fff;width:100%;font-family:inherit}
+.fpsCard b{font-size:16px;display:block;margin-bottom:4px}
+.fpsCard small{color:#bfe9f2;line-height:1.6;display:block;font-size:12px}
+.fpsCard .rw{color:#ffe495;font-weight:900;margin-top:6px}
+.fpsCard:disabled{opacity:.45}
+.fpsCard.done{border-color:rgba(46,230,168,.6)}
+.fpsRow{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.fpsBtn{flex:1;min-width:130px;padding:13px;border-radius:14px;border:1px solid rgba(99,221,234,.5);background:linear-gradient(165deg,#14506b,#0b2c40);color:#fff;font-weight:1000;font-size:15px;font-family:inherit}
+.fpsBtn.alt{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25)}
+#fpsBanner{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:9;color:#ffe495;font-size:26px;font-weight:1000;text-shadow:0 0 18px rgba(255,43,214,.8),0 3px 8px #000;pointer-events:none;opacity:0;transition:opacity .3s;text-align:center;white-space:nowrap}
+@media (max-height:430px){#fpsMap{width:76px;height:76px}#fpsFire{width:72px;height:72px;bottom:70px}#fpsJoy{width:98px;height:98px;bottom:70px}.fpsBar{width:130px}#fpsPause{top:94px}}
+#fpsJump{right:118px;bottom:92px;width:56px;height:56px;font-size:12px}
+#fpsMap{width:120px;height:90px}
+@media (max-height:430px){#fpsMap{width:92px;height:69px}#fpsJump{bottom:78px}}
+
+body.fps-on .walker,body.fps-on .walker *,body.fps-on .map,body.fps-on .bld{animation-play-state:paused!important}
+
+/* ===== v220 standard controls: stick left, fire/look right ===== */
+#fpsJoy{left:26px;right:auto;bottom:86px}
+#fpsFire{left:auto;right:26px;bottom:76px;width:88px;height:88px}
+#fpsAds{left:auto;right:128px;bottom:148px}
+#fpsReload{left:auto;right:196px;bottom:84px}
+#fpsSwap{left:auto;right:44px;bottom:186px}
+#fpsJump{left:auto;right:128px;bottom:220px}
+#fpsRun{left:28px;right:auto;bottom:222px}
+#fpsCrouch{left:96px;right:auto;bottom:222px}
+#fpsVitals{left:14px;right:auto;bottom:14px;text-align:left}
+#fpsAmmo{left:auto;right:132px;bottom:16px;text-align:right}
+#fpsAmmo small{text-align:right}
+.fpsCtl:active{filter:brightness(1.45)}
+/* mirrored layout (stick right) */
+#fps.hand-left #fpsJoy{left:auto;right:26px}
+#fps.hand-left #fpsFire{right:auto;left:26px}
+#fps.hand-left #fpsAds{right:auto;left:128px}
+#fps.hand-left #fpsReload{right:auto;left:196px}
+#fps.hand-left #fpsSwap{right:auto;left:44px}
+#fps.hand-left #fpsJump{right:auto;left:128px}
+#fps.hand-left #fpsRun{left:auto;right:28px}
+#fps.hand-left #fpsCrouch{left:auto;right:96px}
+#fps.hand-left #fpsVitals{left:auto;right:14px;text-align:right}
+#fps.hand-left #fpsAmmo{right:auto;left:132px;text-align:left}
+@media (max-height:430px){
+ #fpsFire{width:74px;height:74px;bottom:64px}
+ #fpsJoy{bottom:70px}
+ #fpsRun,#fpsCrouch{bottom:186px}
+ #fpsJump{bottom:186px}
+ #fpsSwap{bottom:156px}
+ #fpsAds{bottom:122px}
+}
+
+/* ===== v221 military modes / loadout / HUD ===== */
+.fpsPanelWide{width:min(780px,97vw)}
+.fpsSec{margin:12px 0 6px;font-weight:1000;color:#9fe8f5;font-size:13px}
+.fpsChips{display:flex;gap:8px;flex-wrap:wrap}
+.fpsChip{flex:1;min-width:140px;text-align:right;background:rgba(255,255,255,.05);
+ border:1.5px solid rgba(255,255,255,.16);border-radius:14px;padding:10px 12px;color:#fff;
+ font-family:inherit;font-size:14px}
+.fpsChip b{display:block;font-size:15px}
+.fpsChip small{display:block;color:#bfe9f2;font-size:11px;line-height:1.55;margin-top:2px}
+.fpsChip.sel{border-color:#63ddea;background:rgba(99,221,234,.16);box-shadow:0 0 0 1px #63ddea inset}
+.fpsStats{margin-top:8px;background:rgba(0,0,0,.28);border-radius:12px;padding:9px 12px}
+.fpsStats small{color:#ffe495;font-weight:800}
+.fpsStat{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:900;margin:3px 0}
+.fpsStat span{width:74px}.fpsStat em{width:30px;font-style:normal;color:#9fe8f5}
+.fpsStat i{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.fpsStat i b{display:block;height:100%;background:linear-gradient(90deg,#2ee6a8,#ffe16e,#ff5470)}
+.fpsFovRow{display:flex;align-items:center;gap:12px;margin-top:10px;font-weight:900;font-size:13px}
+.fpsFovRow input{flex:1;accent-color:#63ddea}
+#fpsFeed{position:absolute;top:118px;right:12px;z-index:7;display:flex;flex-direction:column;gap:5px;align-items:flex-end;pointer-events:none}
+.fpsFeedItem{background:rgba(4,12,20,.72);border:1px solid rgba(99,221,234,.5);border-radius:10px;
+ padding:5px 10px;color:#eafcff;font-size:12px;font-weight:900;transition:opacity .4s;text-shadow:0 1px 4px #000}
+#fpsModeHud{bottom:16px;left:50%;transform:translateX(-50%);font-size:21px;font-weight:1000;
+ background:rgba(4,12,20,.55);border-radius:12px;padding:3px 16px}
+#fpsModeHud:empty{display:none}
+#fpsStreak{position:absolute;top:78px;left:50%;transform:translateX(-50%);z-index:9;
+ background:linear-gradient(165deg,#8c2a6b,#5c1445);border:1.5px solid #ff9de2;color:#fff;
+ font-weight:1000;font-size:15px;border-radius:14px;padding:10px 20px;font-family:inherit;
+ box-shadow:0 0 22px rgba(255,43,214,.65);animation:fpsPulse 1s infinite alternate}
+@keyframes fpsPulse{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+#fpsScope{position:absolute;inset:0;z-index:6;pointer-events:none;display:none;
+ background:radial-gradient(circle at center,transparent 31%,rgba(0,0,0,.88) 33%)}
+#fpsScope.show{display:block}
+#fpsScope:before,#fpsScope:after{content:"";position:absolute;background:rgba(120,255,240,.8)}
+#fpsScope:before{left:50%;top:16%;width:1.5px;height:68%}
+#fpsScope:after{top:50%;left:16%;height:1.5px;width:68%}
+#fpsGrenade{left:auto;right:44px;bottom:252px;width:56px;height:56px;font-size:11px}
+#fpsMelee{left:auto;right:128px;bottom:76px;width:56px;height:56px;font-size:11px}
+#fps.hand-left #fpsGrenade{right:auto;left:44px}
+#fps.hand-left #fpsMelee{right:auto;left:128px}
+#fpsAmmo b{font-size:38px}
+@media (max-height:430px){
+ #fpsGrenade{bottom:214px;width:50px;height:50px}
+ #fpsMelee{bottom:64px;width:50px;height:50px}
+ #fpsFeed{top:92px}
+ .fpsChip{min-width:118px;padding:8px 10px}
+}
+
+/* ===== v222 WebGL 3D ===== */
+#fpsGl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#fpsGrade{position:absolute;inset:0;z-index:3;pointer-events:none;
+ background:radial-gradient(ellipse at center,transparent 52%,rgba(10,2,26,.38) 100%),
+ linear-gradient(180deg,rgba(255,90,200,.05),transparent 40%,rgba(40,200,255,.045) 78%,rgba(4,8,20,.16))}
+
+/* ===== v227 compact HUD (phone screenshot fix) ===== */
+#fpsObj{max-width:36vw;font-size:11.5px;padding:6px 10px;line-height:1.55}
+#fpsObj small{font-size:10px}
+#fpsMap{width:96px;height:72px}
+#fpsAmmo b{font-size:28px}
+.fpsCtl{font-size:11px}
+@media (max-height:500px){
+ #fpsFire{width:68px;height:68px;bottom:58px}
+ #fpsJoy{width:92px;height:92px;bottom:58px}
+ #fpsAds,#fpsJump,#fpsMelee{width:48px;height:48px}
+ #fpsReload,#fpsSwap,#fpsGrenade,#fpsRun,#fpsCrouch{width:46px;height:46px}
+ #fpsObj{max-width:38vw}
+}
+
+/* ===== v229 Royal Neon FPS UI ===== */
+#fpsBtn{background:linear-gradient(160deg,#37c8ff,#1450c4 60%,#0a2a6e);border:1.5px solid rgba(160,240,255,.65);color:#fff}
+.fpsSheet{background:rgba(4,2,14,.74);backdrop-filter:blur(5px)}
+.fpsPanel{border-radius:24px;padding:22px;
+ background:linear-gradient(165deg,rgba(28,16,64,.97),rgba(10,6,26,.97));
+ border:1.5px solid rgba(242,193,78,.45);outline:1px solid rgba(46,230,255,.25);outline-offset:-7px;
+ box-shadow:0 26px 64px rgba(0,0,0,.7),0 0 34px rgba(255,61,242,.16);color:#f6f1ff}
+.fpsPanel h2{font-size:25px;font-weight:1000;color:#ffe9a8;text-align:center;
+ padding-bottom:10px;border-bottom:1px solid rgba(242,193,78,.45)}
+.fpsPanel p{color:#c9bfe8;font-size:13.5px;text-align:center}
+.fpsSec{color:#2ee6ff;font-size:14px;letter-spacing:.4px}
+.fpsCard,.fpsChip{border-radius:16px;padding:13px 15px;
+ background:linear-gradient(165deg,rgba(52,34,110,.9),rgba(16,10,40,.92));
+ border:1.5px solid rgba(46,230,255,.35);color:#f6f1ff}
+.fpsCard small,.fpsChip small{color:#c9bfe8}
+.fpsCard.done{border-color:rgba(46,230,168,.7)}
+.fpsChip.sel{border-color:#f2c14e;background:rgba(242,193,78,.14);
+ box-shadow:0 0 0 1px #f2c14e inset,0 0 18px rgba(242,193,78,.35)}
+.fpsStats{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:14px}
+.fpsStat i b{background:linear-gradient(90deg,#2ee6a8,#ffe16e,#ff5470)}
+.fpsFovRow input{accent-color:#f2c14e}
+.fpsBtn{min-height:54px;border-radius:14px;font-size:16px;
+ background:linear-gradient(160deg,#ffd76e,#d9930d 60%,#8a5a06);
+ border:1.5px solid #ffe9a8;color:#2a1a02;box-shadow:0 12px 28px rgba(217,147,13,.4)}
+.fpsBtn.alt{background:rgba(255,255,255,.07);border:1.5px solid rgba(46,230,255,.35);color:#f6f1ff;box-shadow:none}
+#fpsObj{background:rgba(12,7,32,.78);border:1.5px solid rgba(242,193,78,.45);border-radius:16px;
+ padding:8px 14px;color:#f6f1ff;backdrop-filter:blur(6px)}
+#fpsObj small{color:#2ee6ff}
+#fpsMap{border:1.5px solid rgba(242,193,78,.55);border-radius:16px;
+ box-shadow:0 10px 26px rgba(0,0,0,.55),0 0 18px rgba(46,230,255,.2)}
+.fpsBar{height:14px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.65)}
+#fpsHpFill{background:linear-gradient(90deg,#2ee6a8,#2ee6ff);box-shadow:0 0 12px rgba(46,230,255,.8)}
+#fpsShFill{background:linear-gradient(90deg,#ffe16e,#f2c14e)}
+#fpsAmmo b{color:#ffe9a8;text-shadow:0 0 18px rgba(242,193,78,.6),0 3px 8px #000}
+#fpsAmmo small{color:#2ee6ff}
+.fpsCtl{border:2px solid rgba(242,193,78,.55);
+ background:linear-gradient(160deg,rgba(40,24,88,.72),rgba(12,8,32,.72));
+ color:#f6f1ff;backdrop-filter:blur(4px);box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.fpsCtl.on{background:rgba(46,230,255,.45);border-color:#2ee6ff}
+#fpsFire{background:linear-gradient(160deg,rgba(255,90,122,.78),rgba(120,10,40,.78));
+ border-color:#ffb3c2;box-shadow:0 14px 32px rgba(161,18,58,.55)}
+#fpsJoy{border:2px solid rgba(242,193,78,.5);background:rgba(12,8,32,.45)}
+#fpsJoyKnob{background:radial-gradient(circle at 40% 35%,rgba(160,240,255,.9),rgba(20,80,196,.75));
+ border:2px solid rgba(255,255,255,.7);box-shadow:0 0 18px rgba(46,230,255,.6)}
+#fpsPause{border-radius:14px}
+.fpsFeedItem{background:rgba(12,7,32,.85);border:1px solid rgba(242,193,78,.5);border-radius:99px;padding:6px 14px}
+#fpsModeHud{background:rgba(12,7,32,.8);border:1.5px solid rgba(242,193,78,.5);
+ border-radius:99px;color:#ffe9a8;padding:5px 22px}
+#fpsBanner{color:#ffe9a8;text-shadow:0 0 22px rgba(255,61,242,.85),0 3px 10px #000}
+#fpsStreak{border-radius:99px;background:linear-gradient(160deg,#c2188f,#5c0a44);border-color:#ff9de2}
+@media (max-height:430px){
+ .fpsPanel{padding:14px 16px}.fpsPanel h2{font-size:19px}
+ .fpsBtn{min-height:46px}
+}
+
+/* ===== v232 luxury FPS: cinematic grade + golden royal HUD ===== */
+#fps:after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
+ background:linear-gradient(180deg,rgba(255,233,168,.10),transparent 24%,transparent 72%,rgba(99,221,234,.12)),
+ radial-gradient(ellipse at center,transparent 56%,rgba(2,6,12,.5))}
+#fpsObj,#fpsMap{border:1.5px solid rgba(231,189,92,.7)!important;
+ box-shadow:0 10px 28px rgba(0,0,0,.6),0 0 18px rgba(231,189,92,.25),inset 0 1px 0 rgba(255,233,168,.35)}
+#fpsAmmo b{color:#ffe9a8;text-shadow:0 0 18px rgba(255,210,90,.8),0 3px 8px #000}
+.fpsPanel{border:2px solid rgba(231,189,92,.75)!important;
+ outline:1px solid rgba(255,233,168,.3);outline-offset:4px;
+ box-shadow:0 34px 90px rgba(0,0,0,.85),0 0 54px rgba(255,61,242,.18)!important}
+.fpsPanel h2{color:#ffe9a8;text-shadow:0 0 16px rgba(231,189,92,.55)}
+.fpsCard{border:1px solid rgba(231,189,92,.45)!important;
+ box-shadow:inset 0 1px 0 rgba(255,233,168,.3),0 10px 24px rgba(0,0,0,.5)}
+.fpsBtn{border:1.5px solid rgba(255,233,168,.75)!important;
+ box-shadow:0 12px 30px rgba(0,0,0,.6),0 0 20px rgba(231,189,92,.28)}
+#fpsBanner{color:#ffe9a8!important;text-shadow:0 0 26px rgba(255,210,90,.9),0 0 44px rgba(255,61,242,.7),0 4px 14px #000!important}
+.fpsCtl{border-color:rgba(231,189,92,.6);box-shadow:0 8px 22px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,233,168,.35)}
+#fpsFire{border-color:rgba(255,233,168,.85);box-shadow:0 12px 32px rgba(0,0,0,.65),0 0 24px rgba(255,84,112,.45)}
