@@ -1,12 +1,21 @@
-# CROWNFALL signing material — never commit private keys or recovery credentials
+# Signing material must never be committed
 *.jks
 *.keystore
-*Signing_Recovery*.txt
-*signing*.properties
-keystore.properties
+*.p12
+*.pfx
+*.pem
+*.key
+keystore-credentials.txt
+local.properties
 
-# Android build outputs
-**/.gradle/
+# Build output
 **/build/
-**/local.properties
-**/*.iml
+.gradle/
+*.apk
+*.aab
+
+# Unreal generated folders
+unreal/Binaries/
+unreal/Intermediate/
+unreal/Saved/
+unreal/DerivedDataCache/

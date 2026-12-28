@@ -1,0 +1,9 @@
+ملاحظات إصدار v233 / 2.14.0 (لـPlay Console، 500 حرف كحد أقصى لكل لغة)
+
+<ar>
+أقوى محرك حتى الآن: إضاءة سينمائية بمصابيح فسفورية تنعكس على الأرض المبللة، توهج نوافذ وضباب عمق وطقس أثيري، كاميرا أنعم وتصادم أدق، وجودة عالية تتكيف مع هاتفك. مدينة قلاع فكتورية بمقياس حقيقي ومواطنون يعملون داخل المباني، مبارزات أسلحة بيضاء بتحكم كامل، عالم مفتوح وتصويب، قصة «تاج الفسفور»، مهام ملكية ومهارات وإنجازات. تعمل دون إنترنت، بلا إعلانات أو تتبع.
+</ar>
+
+<en>
+Our strongest engine yet: cinematic lighting with phosphor lamps reflecting on wet stone, glowing windows, depth fog and aether weather, smoother camera and precise collision, and high quality that adapts to your phone. A true-scale Victorian castle city with citizens working inside buildings, full-control melee duels, open-world FPS action, The Phosphor Crown story, royal missions, skills and achievements. Fully offline, no ads or tracking.
+</en>
