@@ -2,8 +2,6 @@ plugins {
     id("com.android.application")
 }
 
-// Public source build: intentionally unsigned. Release signing is done
-// privately by the owner and no signing material lives in this repository.
 android {
     namespace = "com.crownfall.stronghold"
     compileSdk = 36
@@ -13,8 +11,8 @@ android {
         applicationId = "com.crownfall.stronghold"
         minSdk = 23
         targetSdk = 36
-        versionCode = 233
-        versionName = "2.14.0"
+        versionCode = 234
+        versionName = "2.15.0"
         manifestPlaceholders["appLabel"] = "CROWNFALL: Stronghold"
     }
 

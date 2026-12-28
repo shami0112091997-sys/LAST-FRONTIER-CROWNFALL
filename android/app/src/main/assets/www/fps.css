@@ -233,3 +233,127 @@ body.fps-on .walker,body.fps-on .walker *,body.fps-on .map,body.fps-on .bld{anim
 #fpsBanner{color:#ffe9a8!important;text-shadow:0 0 26px rgba(255,210,90,.9),0 0 44px rgba(255,61,242,.7),0 4px 14px #000!important}
 .fpsCtl{border-color:rgba(231,189,92,.6);box-shadow:0 8px 22px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,233,168,.35)}
 #fpsFire{border-color:rgba(255,233,168,.85);box-shadow:0 12px 32px rgba(0,0,0,.65),0 0 24px rgba(255,84,112,.45)}
+
+/* ===== v234 «كل شيء جديد»: clean HUD, safe areas, small screens ===== */
+#fps{--gap:5px;touch-action:none;-webkit-user-select:none;user-select:none;
+ -webkit-tap-highlight-color:transparent}
+#fpsTop{padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right))
+ 0 calc(10px + env(safe-area-inset-left));align-items:flex-start}
+#fpsObj{max-width:min(38vw,350px);font-size:12px;line-height:1.6}
+#fpsMap{width:112px;height:84px;flex:0 0 auto}
+#fpsFeed{top:calc(104px + env(safe-area-inset-top));max-width:44vw}
+.fpsFeedItem{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
+#fpsBanner{width:min(92vw,720px);white-space:normal;line-height:1.35;
+ font-size:clamp(17px,4.6vw,27px);top:19%}
+#fpsStreak{top:calc(58px + env(safe-area-inset-top))}
+#fpsModeHud{bottom:calc(10px + env(safe-area-inset-bottom));font-size:19px;z-index:6}
+/* segmented crosshair with dynamic gap (spread bloom) */
+#fpsCross{width:34px;height:34px}
+#fpsCross:before{width:2px;background:linear-gradient(180deg,
+ rgba(160,255,240,.95) 0 calc(50% - var(--gap)),transparent calc(50% - var(--gap)) calc(50% + var(--gap)),
+ rgba(160,255,240,.95) calc(50% + var(--gap)) 100%)}
+#fpsCross:after{height:2px;background:linear-gradient(90deg,
+ rgba(160,255,240,.95) 0 calc(50% - var(--gap)),transparent calc(50% - var(--gap)) calc(50% + var(--gap)),
+ rgba(160,255,240,.95) calc(50% + var(--gap)) 100%)}
+#fpsCross.hit:before{background:linear-gradient(180deg,#ff5470 0 calc(50% - var(--gap)),
+ transparent calc(50% - var(--gap)) calc(50% + var(--gap)),#ff5470 calc(50% + var(--gap)) 100%)}
+#fpsCross.hit:after{background:linear-gradient(90deg,#ff5470 0 calc(50% - var(--gap)),
+ transparent calc(50% - var(--gap)) calc(50% + var(--gap)),#ff5470 calc(50% + var(--gap)) 100%)}
+#fpsCross.kill{transform:translate(-50%,-50%) scale(1.35) rotate(45deg)}
+#fpsHitmark.head{color:#ffe16e;font-size:17px}
+#fpsHitmark.kill{color:#ff8fa8;font-size:19px;text-shadow:0 0 14px rgba(255,43,90,.9),0 2px 6px #000}
+/* stamina bar */
+.fpsBar.fpsStam{height:8px;margin-top:3px}
+#fpsStFill{background:linear-gradient(90deg,#2ee6a8,#a8ff7a)}
+.fpsBar.fpsStam.low #fpsStFill{background:linear-gradient(90deg,#ff5470,#ffb347);
+ animation:fpsPulse .5s infinite alternate}
+/* safe-area aware control placement (default hand) */
+#fpsJoy{left:calc(22px + env(safe-area-inset-left));bottom:calc(78px + env(safe-area-inset-bottom))}
+#fpsFire{right:calc(22px + env(safe-area-inset-right));bottom:calc(70px + env(safe-area-inset-bottom))}
+#fpsVitals{left:calc(12px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom))}
+#fpsAmmo{right:calc(126px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom))}
+#fps.hand-left #fpsJoy{left:auto;right:calc(22px + env(safe-area-inset-right))}
+#fps.hand-left #fpsFire{right:auto;left:calc(22px + env(safe-area-inset-left))}
+#fps.hand-left #fpsVitals{left:auto;right:calc(12px + env(safe-area-inset-right))}
+#fps.hand-left #fpsAmmo{right:auto;left:calc(126px + env(safe-area-inset-left))}
+.fpsPanel{max-height:calc(100dvh - 22px);overscroll-behavior:contain}
+.fpsSheet{padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+
+/* short landscape phones: compact, nothing clipped, feed capped */
+@media (max-height:450px){
+ #fpsObj{font-size:10.5px;line-height:1.45;max-width:40vw;padding:6px 10px}
+ #fpsMap{width:88px;height:66px}
+ #fpsFeed{top:calc(80px + env(safe-area-inset-top));font-size:10.5px}
+ .fpsFeedItem{font-size:10.5px;padding:4px 10px}
+ #fpsFeed .fpsFeedItem:nth-child(n+4){display:none}
+ #fpsFire{width:66px;height:66px;bottom:calc(54px + env(safe-area-inset-bottom))}
+ #fpsJoy{width:90px;height:90px;bottom:calc(54px + env(safe-area-inset-bottom))}
+ #fpsAds{right:112px;bottom:128px;width:48px;height:48px}
+ #fpsMelee{right:112px;bottom:60px;width:48px;height:48px}
+ #fpsReload{right:172px;bottom:66px;width:46px;height:46px}
+ #fpsSwap{right:36px;bottom:172px;width:46px;height:46px}
+ #fpsGrenade{right:96px;bottom:188px;width:46px;height:46px}
+ #fpsJump{right:112px;bottom:188px;width:48px;height:48px}
+ #fpsRun{left:24px;bottom:158px;width:46px;height:46px}
+ #fpsCrouch{left:80px;bottom:158px;width:46px;height:46px}
+ #fps.hand-left #fpsAds{right:auto;left:112px}
+ #fps.hand-left #fpsMelee{right:auto;left:112px}
+ #fps.hand-left #fpsReload{right:auto;left:172px}
+ #fps.hand-left #fpsSwap{right:auto;left:36px}
+ #fps.hand-left #fpsGrenade{right:auto;left:96px}
+ #fps.hand-left #fpsJump{right:auto;left:112px}
+ #fps.hand-left #fpsRun{left:auto;right:24px}
+ #fps.hand-left #fpsCrouch{left:auto;right:80px}
+ #fpsPause{top:calc(82px + env(safe-area-inset-top));width:42px;height:42px}
+ .fpsBar{width:128px;height:11px}
+ #fpsAmmo{right:calc(104px + env(safe-area-inset-right))}
+ #fpsAmmo b{font-size:24px}
+ #fpsModeHud{font-size:16px;padding:3px 16px}
+ #fpsBanner{top:16%}
+ .fpsPanel{padding:13px 15px}
+ .fpsChip{min-width:118px}
+}
+/* portrait / narrow: two-thumb layout, HUD stacked without overlap */
+@media (max-width:640px) and (orientation:portrait){
+ #fpsObj{max-width:54vw;font-size:10.5px;line-height:1.5}
+ #fpsMap{width:84px;height:63px}
+ #fpsFeed{top:auto;bottom:calc(238px + env(safe-area-inset-bottom));
+  right:auto;left:calc(10px + env(safe-area-inset-left));align-items:flex-start}
+ .fpsFeedItem{font-size:10.5px;max-width:52vw}
+ #fpsPause{top:calc(82px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));
+  width:44px;height:44px}
+ #fpsJoy{width:104px;height:104px;left:calc(14px + env(safe-area-inset-left));
+  bottom:calc(92px + env(safe-area-inset-bottom))}
+ #fpsRun{left:16px;bottom:212px;width:50px;height:50px}
+ #fpsCrouch{left:76px;bottom:212px;width:50px;height:50px}
+ #fpsFire{width:78px;height:78px;right:calc(14px + env(safe-area-inset-right));
+  bottom:calc(92px + env(safe-area-inset-bottom))}
+ #fpsMelee{right:102px;bottom:92px;width:52px;height:52px}
+ #fpsAds{right:102px;bottom:156px;width:52px;height:52px}
+ #fpsReload{right:16px;bottom:182px;width:52px;height:52px}
+ #fpsSwap{right:78px;bottom:220px;width:50px;height:50px}
+ #fpsGrenade{right:140px;bottom:156px;width:50px;height:50px}
+ #fpsJump{right:140px;bottom:92px;width:52px;height:52px}
+ #fps.hand-left #fpsJoy{left:auto;right:calc(14px + env(safe-area-inset-right))}
+ #fps.hand-left #fpsFire{right:auto;left:calc(14px + env(safe-area-inset-left))}
+ #fps.hand-left #fpsRun{left:auto;right:16px}
+ #fps.hand-left #fpsCrouch{left:auto;right:76px}
+ #fps.hand-left #fpsMelee{right:auto;left:102px}
+ #fps.hand-left #fpsAds{right:auto;left:102px}
+ #fps.hand-left #fpsReload{right:auto;left:16px}
+ #fps.hand-left #fpsSwap{right:auto;left:78px}
+ #fps.hand-left #fpsGrenade{right:auto;left:140px}
+ #fps.hand-left #fpsJump{right:auto;left:140px}
+ .fpsBar{width:118px}
+ #fpsAmmo{right:calc(16px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom))}
+ #fpsAmmo b{font-size:25px}
+ #fpsModeHud{bottom:calc(58px + env(safe-area-inset-bottom));font-size:16px}
+ #fpsBanner{top:15%}
+ .fpsMissions{grid-template-columns:1fr}
+ .fpsChip{flex:1 1 44%;min-width:0}
+ .fpsBtn{min-width:0}
+}
+@media (prefers-reduced-motion:reduce){
+ #fpsStreak{animation:none}
+ .fpsBar.fpsStam.low #fpsStFill{animation:none}
+}
