@@ -2,6 +2,7 @@ package com.crownfall.stronghold;
 
 import android.annotation.TargetApi;
 import android.app.Activity;
+import android.content.ComponentCallbacks2;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -19,7 +20,6 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
-import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
@@ -29,21 +29,36 @@ import android.widget.TextView;
 /**
  * Single-activity WebView shell for the offline game.
  *
- * Hardening (v216): the pre-v215 build could show the splash and then close
- * silently on a real phone. A JS exception cannot close an Android activity;
- * the plausible native causes are a WebView renderer-process crash, a missing
- * or disabled WebView provider, or a main-frame load failure. Every one of
- * those paths now recovers in place or shows a clear Arabic error screen with
- * retry / reset-save options instead of exiting without explanation.
+ * v240 root-cause fix: the v238/v239 game rewrite dropped the
+ * window.__cfBoot flag that the old boot watchdog required, so 8 seconds
+ * after every successful load the watchdog destroyed a WORKING game and
+ * showed the dead "تعذّر بدء اللعبة" screen on the user's phone, while the
+ * Chromium audit (which never simulated the watchdog) passed.
+ *
+ * New contract:
+ *  - The page defines __cfBoot in <head> before the game script and sets
+ *    booted=true only when init finished.
+ *  - The watchdog NEVER kills a booted game, and never shows a dead screen
+ *    first: on a genuine boot failure it automatically reloads in safe
+ *    (lite) mode, then retries with backoff.
+ *  - Renderer death recreates the WebView without a hard cap, with delay,
+ *    escalating to safe mode. Progress lives in localStorage and survives.
+ *  - The save is NEVER deleted and never offered for deletion.
+ *  - Internal diagnostics (stage / last error / recoveries) are logged and
+ *    shown small on the last-resort screen.
  */
 public class MainActivity extends Activity {
     private static final String TAG = "Crownfall";
     private static final String GAME_URL = "file:///android_asset/www/index.html";
-    private static final int MAX_RENDERER_RECOVERIES = 2;
+    private static final long WATCHDOG_MS = 9000;
 
     private WebView webView;
     private boolean destroyed;
+    private boolean safeMode;
     private int rendererRecoveries;
+    private int bootRetries;
+    private String lastDiag = "init";
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     private void immersive() {
         try {
@@ -78,6 +93,10 @@ public class MainActivity extends Activity {
         startGame();
     }
 
+    private String gameUrl() {
+        return safeMode ? GAME_URL + "?safe=1" : GAME_URL;
+    }
+
     /** Creates (or recreates) the WebView and loads the game. Never throws. */
     private void startGame() {
         destroyWebView();
@@ -86,10 +105,8 @@ public class MainActivity extends Activity {
             view = new WebView(this);
         } catch (Throwable t) {
             Log.e(TAG, "WebView creation failed", t);
-            showNativeError(
-                "⚠️ تعذّر تشغيل محرك الويب على هذا الجهاز.",
-                "قد يكون مكوّن Android System WebView معطّلاً أو قيد التحديث. "
-                    + "فعّله أو حدّثه من متجر Play ثم أعد المحاولة.");
+            lastDiag = "webview-create:" + t;
+            scheduleRetry("تعذّر تشغيل محرك الويب مؤقتاً، نعيد المحاولة تلقائياً…");
             return;
         }
         webView = view;
@@ -101,6 +118,7 @@ public class MainActivity extends Activity {
                 public boolean onConsoleMessage(ConsoleMessage message) {
                     if (message != null
                             && message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                        lastDiag = "js:" + message.message();
                         Log.w(TAG, "JS console error: " + message.message()
                             + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
                     }
@@ -130,16 +148,35 @@ public class MainActivity extends Activity {
             WebView.setWebContentsDebuggingEnabled(false);
 
             setContentView(view);
-            view.loadUrl(GAME_URL);
+            view.loadUrl(gameUrl());
             view.post(this::immersive);
         } catch (Throwable t) {
             Log.e(TAG, "WebView setup/load failed", t);
+            lastDiag = "setup:" + t;
             destroyWebView();
-            showNativeError(
-                "⚠️ تعذّر تحميل اللعبة.",
-                "حدث خطأ أثناء تجهيز شاشة اللعب. أعد المحاولة، وإذا تكرر الخطأ "
-                    + "جرّب حذف الحفظ المحلي من الزر أدناه.");
+            scheduleRetry("حدث خطأ أثناء تجهيز شاشة اللعب، نعيد المحاولة تلقائياً…");
         }
+    }
+
+    /**
+     * Automatic recovery with backoff, escalating to safe mode.
+     * No hard cap and no dead end: after several failures a friendly screen
+     * offers one-tap safe retry. The save is never touched.
+     */
+    private void scheduleRetry(String message) {
+        if (destroyed) return;
+        bootRetries++;
+        if (bootRetries >= 2) safeMode = true;
+        long delay = Math.min(8000L, 600L * bootRetries);
+        Log.w(TAG, "scheduleRetry #" + bootRetries + " safe=" + safeMode
+            + " delay=" + delay + " diag=" + lastDiag);
+        if (bootRetries > 6) {
+            showRecoveryScreen(message);
+            return;
+        }
+        handler.postDelayed(() -> {
+            if (!destroyed) startGame();
+        }, delay);
     }
 
     private class GameWebViewClient extends WebViewClient {
@@ -167,29 +204,36 @@ public class MainActivity extends Activity {
         public void onPageFinished(WebView view, String url) {
             super.onPageFinished(view, url);
             view.post(MainActivity.this::immersive);
-            // Boot watchdog: if the game script never finished booting
-            // (e.g. parse death on an old WebView), surface the native
-            // recovery screen instead of leaving a dead splash forever.
-            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            // Boot watchdog (v240): only a genuine non-boot triggers an
+            // automatic safe-mode reload. A booted game is never touched.
+            handler.postDelayed(() -> {
                 if (destroyed || webView != view) return;
                 try {
                     view.evaluateJavascript(
-                        "(window.__cfBoot&&window.__cfBoot.booted)?'ok':'no'",
+                        "(function(){var b=window.__cfBoot;"
+                            + "if(!b)return 'noboot';"
+                            + "return (b.booted?'ok:':'no:')+b.stage+':'+(b.errors[0]||'')})()",
                         value -> {
                             if (destroyed || webView != view) return;
-                            if (value == null || !value.contains("ok")) {
-                                Log.e(TAG, "Boot watchdog: game script did not boot");
-                                destroyWebView();
-                                showNativeError(
-                                    "⚠️ تعذّر بدء اللعبة على هذا الجهاز.",
-                                    "قد يحتاج مكوّن Android System WebView إلى تحديث من متجر Play. "
-                                        + "حدّثه ثم أعد المحاولة، أو احذف الحفظ المحلي من الزر أدناه.");
+                            String v = value == null ? "" : value;
+                            if (v.contains("ok:")) {
+                                bootRetries = 0;
+                                lastDiag = "booted " + v;
+                                Log.i(TAG, "Boot watchdog OK " + v);
+                                return;
                             }
+                            lastDiag = "watchdog " + v;
+                            Log.e(TAG, "Boot watchdog: not booted " + v
+                                + " -> automatic safe-mode reload");
+                            destroyWebView();
+                            safeMode = true;
+                            scheduleRetry("نبدأ اللعبة بالوضع الآمن الخفيف…");
                         });
                 } catch (Throwable t) {
-                    Log.w(TAG, "Boot watchdog failed", t);
+                    // evaluateJavascript itself failing must not kill the game.
+                    Log.w(TAG, "Boot watchdog evaluate failed (ignored)", t);
                 }
-            }, 8000);
+            }, WATCHDOG_MS);
         }
 
         @Override
@@ -197,64 +241,65 @@ public class MainActivity extends Activity {
                                     WebResourceError error) {
             super.onReceivedError(view, request, error);
             if (destroyed || request == null || !request.isForMainFrame()) return;
-            Log.e(TAG, "Main-frame load error: "
-                + (error != null ? error.getErrorCode() + " " + error.getDescription() : "unknown"));
+            lastDiag = "load:" + (error != null
+                ? error.getErrorCode() + " " + error.getDescription() : "unknown");
+            Log.e(TAG, "Main-frame load error: " + lastDiag);
             destroyWebView();
-            showNativeError(
-                "⚠️ تعذّر تحميل ملفات اللعبة.",
-                "أعد المحاولة. إذا تكرر الخطأ، أعد تثبيت اللعبة من Google Play.");
+            scheduleRetry("تعذّر تحميل ملفات اللعبة، نعيد المحاولة تلقائياً…");
         }
 
         /**
-         * The renderer process died (GPU/driver crash, low-memory kill, ...).
-         * Without this override Android kills the whole app process, which is
-         * exactly the "splash, then the game closed" symptom. Recreate the
-         * WebView a bounded number of times; progress is in localStorage and
-         * survives, because only the renderer died, not the storage.
+         * Renderer process died (GPU/driver crash, low-memory kill, ...).
+         * Recreate without a hard cap, with growing delay, escalating to
+         * safe mode after the first death. localStorage progress survives.
          */
         @Override
         @TargetApi(26)
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
             boolean crashed = detail != null && detail.didCrash();
+            rendererRecoveries++;
+            lastDiag = "renderer-gone crash=" + crashed + " count=" + rendererRecoveries;
             Log.e(TAG, "WebView renderer gone, didCrash=" + crashed
-                + ", recoveries so far=" + rendererRecoveries);
+                + ", recoveries=" + rendererRecoveries);
             if (destroyed) return true;
             destroyWebView();
-            if (rendererRecoveries < MAX_RENDERER_RECOVERIES) {
-                rendererRecoveries++;
-                startGame();
-            } else {
-                showNativeError(
-                    "⚠️ توقف محرك عرض اللعبة مراراً على هذا الجهاز.",
-                    "أعد المحاولة، وأغلق التطبيقات الأخرى لتوفير الذاكرة. "
-                        + "إذا استمرت المشكلة، جرّب حذف الحفظ المحلي من الزر أدناه "
-                        + "(سيبدأ تقدمك من جديد).");
-            }
+            if (rendererRecoveries >= 2) safeMode = true;
+            long delay = Math.min(6000L, 500L * rendererRecoveries);
+            handler.postDelayed(() -> {
+                if (!destroyed) startGame();
+            }, delay);
             return true;
         }
     }
 
-    /** Native Arabic error screen with retry and optional save reset. */
-    private void showNativeError(String title, String detail) {
+    /** Last-resort friendly screen: safe retry only. Never deletes the save. */
+    private void showRecoveryScreen(String message) {
         if (destroyed) return;
         try {
             LinearLayout root = new LinearLayout(this);
             root.setOrientation(LinearLayout.VERTICAL);
             root.setGravity(Gravity.CENTER);
             root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            root.setBackgroundColor(0xFF061017);
+            root.setBackgroundColor(0xFF0A2233);
             int pad = (int) (24 * getResources().getDisplayMetrics().density);
             root.setPadding(pad, pad, pad, pad);
 
+            TextView crown = new TextView(this);
+            crown.setText("👑");
+            crown.setTextSize(48);
+            crown.setGravity(Gravity.CENTER);
+            root.addView(crown);
+
             TextView titleView = new TextView(this);
-            titleView.setText(title);
+            titleView.setText("سنعيد تشغيل اللعبة بالوضع الآمن");
             titleView.setTextColor(Color.WHITE);
-            titleView.setTextSize(20);
+            titleView.setTextSize(21);
             titleView.setGravity(Gravity.CENTER);
             root.addView(titleView);
 
             TextView detailView = new TextView(this);
-            detailView.setText(detail);
+            detailView.setText(message + "\nتقدّمك محفوظ ولن يُحذف أبداً. "
+                + "إذا تكرر الأمر، أغلق التطبيقات الأخرى لتوفير الذاكرة ثم تابع.");
             detailView.setTextColor(0xFFC9D7DC);
             detailView.setTextSize(15);
             detailView.setGravity(Gravity.CENTER);
@@ -265,39 +310,33 @@ public class MainActivity extends Activity {
             root.addView(detailView, detailParams);
 
             Button retry = new Button(this);
-            retry.setText("إعادة المحاولة");
+            retry.setText("▶ متابعة بالوضع الآمن");
             retry.setOnClickListener(v -> {
-                rendererRecoveries = 0;
+                bootRetries = 0;
+                safeMode = true;
                 startGame();
             });
             root.addView(retry);
 
-            Button reset = new Button(this);
-            reset.setText("حذف الحفظ المحلي وإعادة المحاولة");
-            final boolean[] armed = {false};
-            reset.setOnClickListener(v -> {
-                if (!armed[0]) {
-                    armed[0] = true;
-                    reset.setText("تأكيد حذف الحفظ؟ سيبدأ تقدمك من جديد");
-                    return;
-                }
-                try {
-                    WebStorage.getInstance().deleteAllData();
-                } catch (Throwable t) {
-                    Log.w(TAG, "deleteAllData failed", t);
-                }
-                rendererRecoveries = 0;
-                startGame();
-            });
-            LinearLayout.LayoutParams resetParams = new LinearLayout.LayoutParams(
+            TextView diag = new TextView(this);
+            diag.setText("تشخيص: " + lastDiag
+                + " • استرداد العرض: " + rendererRecoveries
+                + " • محاولات: " + bootRetries);
+            diag.setTextColor(0xFF8FB6C6);
+            diag.setTextSize(11);
+            diag.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams diagParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            resetParams.topMargin = pad / 2;
-            root.addView(reset, resetParams);
+            diagParams.topMargin = pad / 2;
+            root.addView(diag, diagParams);
 
             setContentView(root);
             root.post(this::immersive);
         } catch (Throwable t) {
-            Log.e(TAG, "showNativeError failed", t);
+            Log.e(TAG, "showRecoveryScreen failed", t);
+            handler.postDelayed(() -> {
+                if (!destroyed) startGame();
+            }, 2000);
         }
     }
 
@@ -318,6 +357,27 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             Log.w(TAG, "WebView destroy failed", t);
         }
+    }
+
+    /** Low memory: ask the page to go lite instead of dying. */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && webView != null) {
+            lastDiag = "trim-memory " + level;
+            try {
+                webView.evaluateJavascript(
+                    "window.__cfSetLite&&window.__cfSetLite()", null);
+            } catch (Throwable t) {
+                Log.w(TAG, "lite-mode JS failed", t);
+            }
+        }
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE);
     }
 
     @Override
@@ -359,34 +419,21 @@ public class MainActivity extends Activity {
             return;
         }
         final boolean[] handled = {false};
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+        handler.postDelayed(() -> {
             if (!handled[0] && !destroyed && webView == view) {
-                // Renderer hung/dead: never trap the user behind Back.
                 MainActivity.super.onBackPressed();
             }
         }, 900);
         try {
             view.evaluateJavascript(
-                "(function(){if(window.__fpsBack&&window.__fpsBack())return 'closed';"
-                    + "var du=document.getElementById('duel');"
-                    + "if(du&&du.classList.contains('show')){var r=document.getElementById('duelRetreat');if(r)r.click();else du.classList.remove('show');return 'closed';}"
-                    + "var it=document.getElementById('interior');"
-                    + "if(it&&it.classList.contains('show')){var c=document.getElementById('inClose');if(c)c.click();else it.classList.remove('show');return 'closed';}"
-                    + "var cs=document.getElementById('cfSet');"
-                    + "if(cs&&cs.classList.contains('show')){var sc=document.getElementById('cfSetClose');if(sc)sc.click();else cs.classList.remove('show');return 'closed';}"
-                    + "var so=document.getElementById('storyOverlay');"
-                    + "if(so&&so.classList.contains('show')){var sk=document.getElementById('storySkip');if(sk)sk.click();else so.classList.remove('show');return 'closed';}"
-                    + "var o=document.getElementById('overlay');"
-                    + "if(o&&getComputedStyle(o).display!=='none'){o.style.display='none';return 'closed';}"
-                    + "var d=document.getElementById('drawer');"
-                    + "if(d&&d.classList.contains('open')){d.classList.remove('open');return 'closed';}"
+                "(function(){var sh=document.getElementById('sheet');"
+                    + "if(sh&&sh.classList.contains('on')){sh.classList.remove('on');return 'closed';}"
                     + "return 'exit';})()",
                 value -> {
                     handled[0] = true;
                     if (destroyed || webView != view) return;
                     if (value == null || value.contains("exit")) {
-                        if (view.canGoBack()) view.goBack();
-                        else MainActivity.super.onBackPressed();
+                        MainActivity.super.onBackPressed();
                     }
                 });
         } catch (Throwable t) {
@@ -398,6 +445,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         destroyed = true;
+        handler.removeCallbacksAndMessages(null);
         destroyWebView();
         super.onDestroy();
     }
